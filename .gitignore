@@ -1,0 +1,42 @@
+# Secrets & Environment Variables (NEVER commit!)
+.env
+.env.*
+backend/.env
+frontend/.env
+*firebase-adminsdk*.json
+firebase-key.json
+serviceAccountKey*.json
+*.pem
+*.key
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / IDE / Logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
