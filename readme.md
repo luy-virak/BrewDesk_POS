@@ -1,172 +1,216 @@
-☕ BrewDesk — Multi-Tenant Real-Time QR Coffee Shop POS & Ordering System
+<div align="center">
 
-BrewDesk is a mobile-first, real-time coffee shop ordering and point-of-sale (POS) platform built with a warm Material Design 3 interface (Plus Jakarta Sans, espresso #2c1e16, cream #fcf9f4, and caramel #fe932c).
+# ☕ BrewDesk (Brudus) — Multi-Tenant QR Coffee Shop POS & Ordering System
 
-Coffee shop owners sign in with Mobile Phone OTP (+855) or Gmail, brand their shop with a custom Name, Logo, and GPS Geofence, and generate table QR codes. Customers scan the table QR code on their phone to browse that shop's visual menu, select cup quantities and sugar levels (0% to 125% or sugar packets), and submit "Pay at Counter" orders—while baristas manage live WebSocket tickets, customize their menu catalog, and track daily revenue.
+**A real-time, multi-tenant coffee shop Point-of-Sale (POS), Table & Counter QR ordering platform, and Super Admin console built for independent specialty cafés.**
 
-✨ Key Features
+<p>
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/PostgreSQL-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase PostgreSQL" />
+  <img src="https://img.shields.io/badge/Firebase_Auth-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase Auth" />
+  <img src="https://img.shields.io/badge/Cloudflare_Pages-F38020?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="Cloudflare Pages" />
+</p>
 
-🔐 Owner Login & Multi-Tenant Shop Onboarding (/login & /onboarding)
+</div>
 
-Passwordless Authentication: Sign in with 1-Tap Gmail or Mobile Phone SMS OTP (+855) via Firebase Auth.
+---
 
-Custom Café Branding: Upload your shop Logo, set your Coffee Shop Name, and pin your Shop GPS Location to launch a dedicated, branded QR menu.
+## 🏗️ System Architecture
 
-📱 Customer Mobile Ordering (/order/{shop_slug})
+```mermaid
+flowchart LR
+    subgraph Clients["Clients (HTTPS / WSS)"]
+        Guest["📱 Customer Phone\n(Table & Counter QR Menu)"]
+        Barista["💻 Barista & Owner POS\n(Live Queue, Menu, Sales, QRs)"]
+        SuperAdmin["🛡️ Developer Super Admin\n(Overview, Tenants, Gate, Logs)"]
+    end
 
-Zero-App QR Experience: Opens directly in mobile browsers with the café's logo, name, verified location badge, and locked table indicator (e.g., Table 4).
+    subgraph Edge["Frontend Hosting"]
+        CF["☁️ Cloudflare Pages\nReact 18 + TypeScript + Vite\nMaterial Design 3 UI"]
+    end
 
-Visual Menu & Category Filters: Browse All, Iced Coffee, Hot Coffee, Matcha & Tea, and Pastries with high-resolution drink photos and live Sold Out updates.
+    subgraph API["Backend Server (FastAPI + Uvicorn)"]
+        MW["🔒 Security Middleware\nCORS • Payload Guard • Sliding-Window Rate Limiter"]
+        REST["⚡ REST API Routers\nPublic QR • Owner POS • /api/admin/*"]
+        WS["🔄 Shop-Scoped WebSocket Manager\nLive Orders • Stock Sync • Store Open/Closed"]
+        Media["🖼️ Pillow WebP Pipeline\nAsync Logo & Drink Photo Compression"]
+    end
 
-Drink Customization Bottom Sheet:
+    subgraph Cloud["Managed Cloud Services"]
+        FB["🔥 Firebase Auth & Admin SDK\nEmail/Password • Google OAuth • Revocation Checks"]
+        PG["🐘 Supabase PostgreSQL\nMulti-Tenant Tables + Audit Logs"]
+    end
 
-Number of Cups: Stepper (- 1 +).
+    Guest & Barista & SuperAdmin --> CF
+    CF --> MW
+    MW --> REST
+    MW --> WS
+    REST --> Media
+    REST --> FB
+    REST --> PG
+    REST -. Broadcasts .-> WS
+```
 
-Flexible Sugar Controls: Choose percentage pills (0%, 10%, 25%, 50%, 70%, 75%, 100%, 125%) or Sugar Packets (0, 1, 2, 3...) configured per drink by the barista.
+---
 
-Ice Level & Notes: Less Ice, Normal, Extra Ice, plus custom barista notes.
+## ✨ Core Features
 
-Pay at Counter Checkout (/checkout): Submit orders without online payment friction and watch a live 3-step WebSocket progress tracker (Order Sent → Preparing → Ready for Pickup).
+### 📱 Customer Mobile QR Ordering (`/order/:shopSlug`)
+- **Zero-App QR Experience:** Guests scan a numbered **Table QR** or walk-in **Counter QR** (`table=0`) to browse the café's branded menu with live stock badges.
+- **Drink Customization Sheet:** Cup quantity stepper, per-drink sugar modes (`0%–125%` percentage pills, sugar packets, or no sugar), ice level (`Less / Normal / Extra`), and barista notes.
+- **Checkout & Live 3-Step Tracker:** Submit *Pay at Counter* orders with optional pickup name, GPS geofence verification, per-device order isolation, and live WebSocket status updates (`Pending → Preparing → Ready`).
+- **Real-Time Store Closed Guard:** If a barista switches the shop to **Store Closed**, open guest menus immediately display a closed notice and block new orders (`403`).
 
-🧑‍🍳 Barista & Admin POS Dashboard (/barista/*)
+### ☕ Barista & Café Admin POS Dashboard (`/barista/*`)
+- **Live Order Queue (`/barista/orders`):** Real-time WebSocket ticket board with bell chime, `All Active / Unpaid / Preparing` sliding tabs, 1-tap `Pay` & `Complete`, and header **Store Open / Closed** toggle.
+- **Menu & Stock Manager (`/barista/menu`):** Custom drink categories, inline price editing, automatic WebP photo compression, and live `In Stock / Sold Out` switches synced instantly to customer phones.
+- **Daily Sales & Analytics (`/barista/sales`):** Real-time revenue, estimated net profit, total cups sold, top-selling drink, 5:00 AM–12:00 AM hourly rush chart (`1 Day / 1 Week / 1 Month / 1 Year`, timezone-aware), and CSV export.
+- **Table & Counter QRs (`/barista/tables`):** Create numbered tables or Counter QR, monitor occupancy, save/print QR cards, configure GPS geofence radius (`15m–500m`), and rotate daily HMAC security tokens.
 
-Live Order Queue (/barista/orders): Real-time WebSocket ticket board with audio chime, KPI summary strip, highlighted sugar badges, and one-click Mark Paid & Prepare, Mark Ready, and Cancel controls.
+### 🛡️ Developer Super Admin Console (`/admin/*`)
+- **Platform Overview (`/admin/overview`):** Live total revenue across all cafés, daily active users, new sign-ups, server uptime, interactive daily order volume chart, and regional distribution donut chart.
+- **Coffee Shops & Users (`/admin/tenants`):** Global **New Shop Registrations** toggle (`OPEN` vs `PAUSED`), searchable/filterable tenant table, real 7-day `[Mon–Sun]` activity streaks, slide-over **Inspect** drawer, and cascade **Delete** (revokes Firebase user + deletes all shop data).
+- **Registration Gate (`/admin/registration-gate`):** Pending onboarding review queue with `Approve` / `Reject` actions and decision history.
+- **System Logs (`/admin/logs`):** Live chronological audit stream (`Login`, `Shop Created`, `Payment Processed`, `Admin Action`, `Error`) with 24h sparkline, search/filters, and server CSV export.
 
-Menu Manager (/barista/menu): Add/edit drinks, upload photos, adjust prices inline, switch per-drink sugar modes (Percentage 0–125% vs Sugar Packets), and toggle In Stock / Out of Stock in real time.
+---
 
-Daily Sales & Analytics (/barista/sales): Live tracking for Today's Revenue, Net Profit, Total Cups Sold (Hot vs. Cold split), Peak Rush Window, an Hourly Sales & Order Traffic chart, and a searchable transaction ledger.
+## 🔒 Security & Anti-Abuse Architecture
 
-Table QRs & Floor Status (/barista/tables): Monitor occupied vs. vacant tables, add new tables, copy/download/print branded QR codes, and rotate daily security tokens.
+| Layer | Protection |
+| --- | --- |
+| **QR Token Rotation** | HMAC-SHA256 daily rotating tokens per table prevent remote screenshot reuse. |
+| **GPS Geofence** | Haversine distance validation (`15m–500m` configurable per café) with graceful QR fallback. |
+| **Per-Device Caps** | Max 2 concurrent unpaid orders per device (`customer_device_id`) without blocking other counter guests. |
+| **DDoS & Concurrency** | Thread-safe sliding-window per-IP rate limiter, payload size caps, WebSocket caps, and PostgreSQL `statement_timeout`. |
+| **Super Admin Lock** | Triple-claim check (`check_revoked=True` + constant-time `SUPER_ADMIN_UID` + verified `SUPER_ADMIN_EMAIL`), unauthorized intrusion logging, no-cache headers, and 30-min idle auto-lock. |
 
-🛡️ Anti-Abuse & QR Security
+---
 
-Rotating Table Tokens: Invalidates old QR code screenshots taken by pranksters.
+## 🗄️ Multi-Tenant Database Schema (PostgreSQL)
 
-GPS Geofence Enforcement: Verifies via HTML5 Geolocation and the Haversine formula that the customer is physically inside the café's perimeter before accepting orders.
+Full SQL reference lives in [`backend/schema.sql`](backend/schema.sql) and SQLAlchemy models in [`backend/models.py`](backend/models.py):
 
-Unpaid Order Rate-Limiting: Caps concurrent UNPAID counter orders per table/device.
+| Table | Purpose |
+| --- | --- |
+| `shops` | Café profiles, branding, GPS geofence, `is_open`, `region`, `auth_provider`, `approval_status`, `last_active_at` |
+| `menu_items` | Scoped per shop (`shop_id` FK cascade), price, category, `sugar_type`, live stock & popularity flags |
+| `shop_tables` | Numbered tables + Counter QR (`table_number = 0`), rotating `active_token`, `token_date`, `rotation_nonce` |
+| `orders` | Order tickets, `payment_status`, `order_status`, `customer_device_id`, `customer_name`, GPS coords |
+| `order_items` | Snapshotted line items (`ON DELETE SET NULL` on `menu_item_id` to preserve historical receipts) |
+| `system_settings` | Global platform flags (e.g., `allow_new_signups`) |
+| `shop_daily_activity` | Per-shop daily login & order counts powering 7-day streaks |
+| `admin_audit_logs` | Real-time security & platform audit trail |
 
-🛠️ Tech Stack
+---
 
-Frontend: React, TypeScript, Vite, Tailwind CSS, React Router, Material Symbols Outlined
+## 📁 Project Structure
 
-Authentication: Firebase Authentication (Phone SMS OTP + Google OAuth)
+```text
+coffe_POS_system/
+├── backend/
+│   ├── main.py             # FastAPI app, POS & public QR endpoints, WebSockets, middleware
+│   ├── admin_routes.py     # Super Admin /api/admin/* endpoints & audit helpers
+│   ├── auth.py             # Firebase Admin verification & strict Super Admin guard
+│   ├── models.py           # SQLAlchemy ORM models (8 multi-tenant tables)
+│   ├── schemas.py          # Pydantic request/response schemas
+│   ├── database.py         # PostgreSQL / SQLite engine & connection pooling
+│   ├── geofence.py         # Haversine GPS perimeter & HMAC daily QR tokens
+│   ├── media.py            # Pillow WebP compression (logos & drink photos)
+│   ├── security.py         # Thread-safe sliding-window rate limiter & TTL cache
+│   ├── ws_manager.py       # Shop-scoped WebSocket connection manager
+│   └── schema.sql          # Authoritative PostgreSQL schema reference
+└── frontend/
+    ├── public/previews/    # Optimized WebP app previews for the landing page
+    └── src/
+        ├── App.tsx         # Routes, RequireShopOwner & RequireSuperAdmin guards
+        ├── components/     # DashboardLayout, AdminLayout, AuthLayout, DrinkCustomizationSheet
+        ├── contexts/       # AuthContext (Firebase), CartContext (sessionStorage)
+        ├── lib/            # api.ts (REST + auto-reconnecting WS), firebase.ts, dashboardCache.ts
+        └── pages/          # Landing, Help, Login, Onboarding, TableMenu, Checkout,
+                            # BaristaOrders, MenuManager, DailySales, TableQRs,
+                            # PlatformOverview, TenantsMonitor, RegistrationGate, SystemLogs
+```
 
-Backend & Real-Time: FastAPI (Python) + WebSockets
+---
 
-Database: PostgreSQL / SQLite
+## 🚀 Local Development Setup
 
-Image Optimization: Python Pillow (auto-compresses logos and drink photos to WebP)
+### 1. Clone the Repository
+```bash
+git clone https://github.com/<your-username>/brudus-coffee-pos.git
+cd brudus-coffee-pos
+```
 
-🗄️ Multi-Tenant Database Schema
-
--- 1. Coffee Shops (Created after Phone OTP or Gmail Login)
-CREATE TABLE shops (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    owner_uid TEXT UNIQUE NOT NULL,
-    owner_contact TEXT NOT NULL,
-    shop_name TEXT NOT NULL,
-    shop_slug TEXT UNIQUE NOT NULL,
-    logo_url TEXT,
-    latitude REAL,
-    longitude REAL,
-    geofence_radius_m INTEGER DEFAULT 50,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- 2. Menu Items (Scoped per Shop)
-CREATE TABLE menu_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    shop_id INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    description TEXT,
-    price DECIMAL(10, 2) NOT NULL,
-    image_url TEXT NOT NULL,
-    category TEXT DEFAULT 'Iced Coffee',
-    sugar_type TEXT DEFAULT 'percentage', -- 'percentage', 'packets', 'none'
-    is_available BOOLEAN DEFAULT 1,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
-);
-
--- 3. Tables & Rotating QR Security Tokens
-CREATE TABLE shop_tables (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    shop_id INTEGER NOT NULL,
-    table_number INTEGER NOT NULL,
-    zone_name TEXT DEFAULT 'Main Dining',
-    active_token TEXT NOT NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(shop_id, table_number),
-    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
-);
-
--- 4. Orders (Pay at Counter)
-CREATE TABLE orders (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    shop_id INTEGER NOT NULL,
-    table_number INTEGER NOT NULL,
-    total_amount DECIMAL(10, 2) NOT NULL,
-    payment_method TEXT DEFAULT 'Pay at Counter',
-    payment_status TEXT DEFAULT 'UNPAID', -- 'UNPAID', 'PAID', 'CANCELLED'
-    order_status TEXT DEFAULT 'PENDING',  -- 'PENDING', 'PREPARING', 'READY', 'COMPLETED'
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
-);
-
--- 5. Order Line Items
-CREATE TABLE order_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id INTEGER NOT NULL,
-    menu_item_id INTEGER NOT NULL,
-    quantity INTEGER NOT NULL DEFAULT 1,
-    sugar_selection TEXT NOT NULL DEFAULT '100%',
-    ice_level TEXT DEFAULT 'Normal',
-    special_note TEXT,
-    unit_price DECIMAL(10, 2) NOT NULL,
-    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
-    FOREIGN KEY (menu_item_id) REFERENCES menu_items(id)
-);
-
-
-🚀 Getting Started
-
-1. Clone the Repository
-
-git clone https://github.com/yourusername/brewdesk-coffee-pos.git
-cd brewdesk-coffee-pos
-
-
-2. Backend Setup (FastAPI)
-
+### 2. Backend Setup (FastAPI)
+```powershell
 cd backend
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install fastapi uvicorn sqlalchemy websockets pillow python-multipart firebase-admin
+.\venv\Scripts\activate
+pip install -r requirements.txt
+```
 
+Create `backend/.env`:
+```env
+DATABASE_URL=postgresql://...
+FIREBASE_CREDENTIALS_PATH=firebase-key.json
+TOKEN_ROTATION_SECRET=change-this-to-a-long-random-secret
+SUPER_ADMIN_UID=<your-firebase-uid>
+SUPER_ADMIN_EMAIL=<your-developer-email>
+```
 
-Place your Firebase Admin service account JSON at /backend/firebase-key.json and start the server:
+Start FastAPI:
+```powershell
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
 
-uvicorn main:app --reload --port 8000
+### 3. Frontend Setup (React + Vite)
+```powershell
+cd frontend
+npm install
+```
 
+Create `frontend/.env`:
+```env
+VITE_FIREBASE_API_KEY=...
+VITE_FIREBASE_AUTH_DOMAIN=...
+VITE_FIREBASE_PROJECT_ID=...
+VITE_FIREBASE_STORAGE_BUCKET=...
+VITE_FIREBASE_MESSAGING_SENDER_ID=...
+VITE_FIREBASE_APP_ID=...
+```
 
-3. Frontend Setup (React + TypeScript + Tailwind)
+Start Vite:
+```powershell
+npm run dev -- --host
+```
 
-cd ../frontend
-npm install firebase react-router-dom qrcode.react
-npm run dev
+Open:
+- **Landing & Login:** `http://localhost:5173`
+- **Barista POS Dashboard:** `http://localhost:5173/barista/orders`
+- **Super Admin Console:** `http://localhost:5173/admin/overview`
 
+---
 
-Owner Login & Onboarding: http://localhost:5173/login
+## ☁️ Production Deployment (Cloudflare Pages + Render/Railway)
 
-Barista & Admin POS Dashboard: http://localhost:5173/barista/orders
+1. **Backend (`backend/`):** Deploy on **Render** or **Railway** with `uvicorn main:app --host 0.0.0.0 --port $PORT`, setting `DATABASE_URL`, `TOKEN_ROTATION_SECRET`, `SUPER_ADMIN_UID`, `SUPER_ADMIN_EMAIL`, and `FIREBASE_SERVICE_ACCOUNT_JSON`.
+2. **Frontend (`frontend/`):** Connect your GitHub repo to **Cloudflare Pages**:
+   - **Root directory:** `frontend`
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+   - **Environment variables:** `VITE_API_BASE_URL=https://<your-backend-url>` + all `VITE_FIREBASE_*` keys.
+3. **Firebase Auth:** Add your `*.pages.dev` (and custom domain) under **Firebase Console → Authentication → Settings → Authorized domains**.
 
-Customer Table QR Menu: http://localhost:5173/order/the-roastery-room?table=4&token=demo
+---
 
-🔒 HTTPS Deployment Note
-
-Deploy both frontend and backend over HTTPS in production so mobile browsers enable the HTML5 Geolocation API for the anti-prank geofence and Firebase Phone OTP reCAPTCHA verification.
-
-📄 License
+## 📄 License
 
 MIT License
